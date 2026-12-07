@@ -85,6 +85,37 @@ public sealed class AcumaticaBankStatementClientTests
     }
 
     [Fact]
+    public async Task ImportAsync_treats_a_date_prefixed_investec_id_and_its_bare_sequence_as_one_line()
+    {
+        // Lines already in Acumatica carry the old form; Investec now sends the bare sequence.
+        const string existing =
+            """[{"Details":[{"ExtTranID":{"value":"202612030000000009450"},"TranDate":{"value":"2026-12-03"}}]}]""";
+        using var handler = new SequenceHandler(
+            _ => new HttpResponseMessage(HttpStatusCode.NoContent), // sign-in
+            _ => JsonResponse(existing),                            // lookup: old-form id present
+            _ => JsonResponse(CreatedJson),                         // PUT
+            _ => new HttpResponseMessage(HttpStatusCode.NoContent)); // sign-out
+        var client = NewClient(handler);
+        var statement = TwoLineStatement() with
+        {
+            Lines = new[]
+            {
+                new BankStatementLine("0000000009450", new DateOnly(2026, 12, 3), "DEPOSIT", 100m, 0m),
+                new BankStatementLine("0000000009451", new DateOnly(2026, 12, 4), "DEPOSIT", 50m, 0m),
+            },
+        };
+
+        var result = await client.ImportAsync(statement, CancellationToken.None);
+
+        Assert.Equal(1, result.LineCount);
+        var put = Assert.Single(handler.Requests, request => request.Method == HttpMethod.Put);
+        using var body = JsonDocument.Parse(put.Body!);
+        var details = body.RootElement.GetProperty("Details");
+        Assert.Equal(1, details.GetArrayLength());
+        Assert.Equal("0000000009451", details[0].GetProperty("ExtTranID").GetProperty("value").GetString());
+    }
+
+    [Fact]
     public async Task ImportAsync_signs_in_and_signs_out()
     {
         using var handler = new SequenceHandler(

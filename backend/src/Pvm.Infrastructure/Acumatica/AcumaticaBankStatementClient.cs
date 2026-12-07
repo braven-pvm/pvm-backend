@@ -75,7 +75,10 @@ public sealed class AcumaticaBankStatementClient(
             return statement.Lines;
         }
 
-        return statement.Lines.Where(line => !existing.Contains(line.ExtTranId)).ToList();
+        // Compare on the identity key: Investec changed its id format on 5 December 2026.
+        return statement.Lines
+            .Where(line => !existing.Contains(BankTransactionIdentity.Key(line.ExtTranId)))
+            .ToList();
     }
 
     // Recent statements newest-first cover any realistic import window; the endpoint rejects
@@ -142,7 +145,7 @@ public sealed class AcumaticaBankStatementClient(
                     continue;
                 }
 
-                ids.Add(extTranId);
+                ids.Add(BankTransactionIdentity.Key(extTranId));
             }
         }
 
