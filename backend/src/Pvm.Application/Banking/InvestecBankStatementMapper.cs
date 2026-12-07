@@ -79,7 +79,7 @@ public sealed class InvestecBankStatementMapper
     private static string ResolveExtTranId(InvestecTransaction transaction) =>
         string.IsNullOrWhiteSpace(transaction.TransactionId)
             ? DeterministicId(transaction)
-            : transaction.TransactionId.Trim();
+            : BankTransactionIdentity.Key(transaction.TransactionId);
 
     // Stable synthetic id for banks that do not return a transaction id. The running
     // balance is folded in so two identical same-day amounts get distinct ids, and because

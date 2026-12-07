@@ -57,6 +57,19 @@ public class InvestecBankStatementMapperTests
     }
 
     [Fact]
+    public void Map_writes_a_date_prefixed_investec_id_as_its_bare_sequence()
+    {
+        var result = _mapper.Map("INVESTEC", WindowStart, WindowEnd, new[]
+        {
+            Txn(100m, "CREDIT", transactionId: "202612030000000009450"),
+            Txn(100m, "CREDIT", transactionId: "0000000009451"),
+        });
+
+        Assert.Equal("0000000009450", result.Lines[0].ExtTranId);
+        Assert.Equal("0000000009451", result.Lines[1].ExtTranId);
+    }
+
+    [Fact]
     public void Map_uses_investec_transaction_id_when_present()
     {
         var result = _mapper.Map("INVESTEC", WindowStart, WindowEnd, new[]
