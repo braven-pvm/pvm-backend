@@ -143,15 +143,16 @@ export function healthFromRuns(definition: AutomationDefinition, runs: RunLike[]
 }
 
 /**
- * Health for a feed that reports only the last day it imported. Weekends
- * have no bank lines, so the feed is Late only after 3 days.
+ * Health for a feed that reports only the last complete day it imported.
+ * Weekends have few bank lines, and the Friday lines can be the newest until
+ * the Tuesday 05:00 run, so the feed is Late only after 4 days.
  */
 export function healthFromImportedThrough(importedThrough: string | null | undefined, now: Date): Health {
   if (!importedThrough) {
     return "Unknown";
   }
   const days = (now.getTime() - new Date(importedThrough).getTime()) / 86_400_000;
-  return days > 3 ? "Late" : "Healthy";
+  return days > 4 ? "Late" : "Healthy";
 }
 
 /** The Shoprite policy mode in the Off, Shadow, Live words of the registry. */

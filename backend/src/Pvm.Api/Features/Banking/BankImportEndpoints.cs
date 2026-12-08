@@ -22,6 +22,7 @@ namespace Pvm.Api.Features.Banking;
 public static class BankImportEndpoints
 {
     private const int RecentStatementCount = 5;
+    private const string AutomaticMode = "Automatic";
 
     public static IEndpointRouteBuilder MapBankImportEndpoints(this IEndpointRouteBuilder app)
     {
@@ -64,7 +65,7 @@ public static class BankImportEndpoints
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(value => value, StringComparer.OrdinalIgnoreCase)
             .Select(cashAccount => (Bank: "Nedbank", CashAccount: (string?)cashAccount, Mode: "Upload"))
-            .Append((Bank: "Investec", CashAccount: investecOptions.CashAccount, Mode: "Automatic"))
+            .Append((Bank: "Investec", CashAccount: investecOptions.CashAccount, Mode: AutomaticMode))
             .ToList();
 
         var toRead = accounts
@@ -100,12 +101,28 @@ public static class BankImportEndpoints
                 cashAccount,
                 mode,
                 true,
-                latest?.EndBalanceDate,
+                ImportedThrough(mode, latest),
                 latest?.EndingBalance,
                 read.Statements));
         }
 
         return new BankingStatusRead(new BankingStatusResponse(statuses), failures);
+    }
+
+    /// <summary>
+    /// The last day whose transactions are in Acumatica. The Investec feed runs at 05:00 and
+    /// dates its statement with the run day, before that day has any transactions, so its
+    /// last complete day is the day before the statement end date. An uploaded statement
+    /// ends on the last day it covers.
+    /// </summary>
+    internal static DateOnly? ImportedThrough(string mode, BankStatementSummary? latest)
+    {
+        if (latest is null)
+        {
+            return null;
+        }
+
+        return mode == AutomaticMode ? latest.EndBalanceDate.AddDays(-1) : latest.EndBalanceDate;
     }
 
     private static async Task<IResult> PreviewNedbankAsync(

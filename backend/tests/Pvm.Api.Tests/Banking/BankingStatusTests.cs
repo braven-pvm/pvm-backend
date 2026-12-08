@@ -57,6 +57,19 @@ public sealed class BankingStatusTests
     }
 
     [Fact]
+    public async Task The_investec_feed_is_imported_through_the_day_before_its_statement_end_date()
+    {
+        // The 05:00 run dates its statement with the run day, which has no transactions yet.
+        var client = new StubClient { EndDate = new DateOnly(2026, 12, 8) };
+
+        var read = await BankImportEndpoints.ReadStatusAsync(client, Nedbank, Investec, CancellationToken.None);
+
+        var byAccount = read.Response.Accounts.ToDictionary(account => account.CashAccount);
+        Assert.Equal(new DateOnly(2026, 12, 7), byAccount["INVESTEC"].ImportedThrough);
+        Assert.Equal(new DateOnly(2026, 12, 8), byAccount["PVMNEDBANK"].ImportedThrough);
+    }
+
+    [Fact]
     public async Task A_visit_gets_the_stored_status_and_does_not_read_Acumatica()
     {
         var client = new StubClient();
@@ -205,7 +218,12 @@ public sealed class BankingStatusTests
         Assert.Equal(1, client.Imports);
         Assert.Equal(2, client.BatchCalls);
         var status = await refresher.GetAsync(CancellationToken.None);
-        Assert.All(status.Accounts, account => Assert.Equal(new DateOnly(2026, 11, 11), account.ImportedThrough));
+        Assert.All(
+            status.Accounts.Where(account => account.Bank == "Nedbank"),
+            account => Assert.Equal(new DateOnly(2026, 11, 11), account.ImportedThrough));
+        Assert.Equal(
+            new DateOnly(2026, 11, 10),
+            Assert.Single(status.Accounts, account => account.Bank == "Investec").ImportedThrough);
     }
 
     [Fact]

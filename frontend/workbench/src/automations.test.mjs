@@ -41,6 +41,9 @@ test("no runs means unknown, and off or planned automations are off", () => {
 test("the Investec feed is late only after three days", () => {
   assert.equal(healthFromImportedThrough("2026-11-10", now), "Healthy");
   assert.equal(healthFromImportedThrough("2026-11-07", now), "Late");
+  // Friday lines are still the newest on Monday morning: that is not Late.
+  assert.equal(healthFromImportedThrough("2026-12-04", new Date("2026-12-07T08:00:00Z")), "Healthy");
+  assert.equal(healthFromImportedThrough("2026-12-04", new Date("2026-12-09T08:00:00Z")), "Late");
   assert.equal(healthFromImportedThrough(null, now), "Unknown");
 });
 
